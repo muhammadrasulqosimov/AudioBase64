@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AudioCloud Premium</title>
+  <style>
+    :root {
+      --ios-blue: #007aff; --ios-bg: #f2f2f7; --ios-card: #ffffff;
+      --ios-red: #ff3b30; --glass: rgba(255, 255, 255, 0.8);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+    body { font-family: -apple-system, sans-serif; background: var(--ios-bg); margin: 0; padding-bottom: 100px; }
+
+    /* --- NAVIGATION --- */
+    .nav-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--glass); backdrop-filter: blur(20px);
+      display: flex; border-top: 0.5px solid #d1d1d6; padding: 10px 0 30px 0; z-index: 1000;
+    }
+    .nav-item { flex: 1; text-align: center; border: none; background: none; color: #8e8e93; font-weight: 500; }
+    .nav-item.active { color: var(--ios-blue); }
+    .nav-item i { display: block; font-size: 24px; margin-bottom: 4px; }
+
+    /* --- CONTENT AREA --- */
+    .page { display: none; padding: 20px; animation: slideUp 0.3s ease; }
+    .page.active { display: block; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+    .header-title { font-size: 34px; font-weight: 800; margin-bottom: 20px; letter-spacing: -1px; }
+
+    /* --- STUDIO / ADD SECTION --- */
+    .studio-box { background: #fff; border-radius: 25px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); text-align: center; }
+    .timer { font-size: 56px; font-weight: 200; margin: 10px 0; font-variant-numeric: tabular-nums; color: #1c1c1e; }
+    
+    .input-group { margin: 20px 0; text-align: left; }
+    .ios-input {
+      width: 100%; padding: 14px; background: #f2f2f7; border: none; border-radius: 12px;
+      font-size: 16px; margin-top: 8px;
+    }
+
+    .main-btn {
+      width: 100%; padding: 18px; border-radius: 16px; border: none; font-size: 17px; font-weight: 600;
+      cursor: pointer; transition: 0.2s; margin-bottom: 10px;
+    }
+    .btn-rec { background: var(--ios-red); color: white; }
+    .btn-save { background: var(--ios-blue); color: white; display: none; }
+    .btn-up { background: #e5e5ea; color: var(--ios-blue); }
+
+    /* --- AUDIO LIST --- */
+    .audio-card {
+      background: #fff; border-radius: 20px; padding: 15px; margin-bottom: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .card-info h4 { margin: 0; font-size: 17px; color: #1c1c1e; }
+    .card-info p { margin: 4px 0; font-size: 12px; color: #8e8e93; }
+    .btn-more { background: #f2f2f7; border: none; padding: 10px; border-radius: 50%; width: 36px; height: 36px; cursor: pointer; }
+
+    /* --- MODAL --- */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; z-index: 2000; backdrop-filter: blur(5px); }
+    .modal {
+      position: fixed; bottom: -100%; left: 0; right: 0; background: #fff;
+      border-radius: 30px 30px 0 0; padding: 30px; transition: 0.4s cubic-bezier(0.16, 1, 0.3, 1); z-index: 2001;
+      max-height: 85vh; overflow-y: auto;
+    }
+    .modal.active { bottom: 0; }
+    .detail-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 0.5px solid #e5e5ea; font-size: 14px; }
+    .detail-row b { color: #8e8e93; font-weight: 500; }
+    textarea { width: 100%; height: 120px; margin-top: 15px; border-radius: 12px; border: 1px solid #e5e5ea; padding: 10px; font-size: 11px; font-family: monospace; }
+
+    /* Siri Wave */
+    .wave { height: 40px; display: flex; align-items: center; justify-content: center; gap: 3px; margin: 10px 0; display: none; }
+    .wave span { width: 3px; height: 10px; background: var(--ios-blue); border-radius: 2px; animation: siri 0.8s infinite ease-in-out; }
+    @keyframes siri { 0%, 100% { height: 10px; } 50% { height: 35px; } }
+  </style>
+</head>
+<body>
+
+  <div id="page-explore" class="page active">
+    <h1 class="header-title">Audios</h1>
+    <div id="audio-list"></div>
+  </div>
+
+  <div id="page-add" class="page">
+    <h1 class="header-title">Studio</h1>
+    <div class="studio-box">
+      <div id="timer" class="timer">00:00</div>
+      <div class="wave" id="wave"><span></span><span></span><span></span><span></span><span></span></div>
+      
+      <div class="input-group">
+        <label style="font-size: 13px; font-weight: 600; color: #8e8e93; margin-left: 5px;">AUDIO NAME (OPTIONAL)</label>
+        <input type="text" id="audio-name" class="ios-input" placeholder="My New Record">
+      </div>
+
+      <button id="btn-rec" class="main-btn btn-rec" onclick="handleRecord()">🎙️ Start Recording</button>
+      <button id="btn-save" class="main-btn btn-save" onclick="uploadToFirebase()">☁️ Save to Cloud</button>
+      <button class="main-btn btn-up" onclick="document.getElementById('file-up').click()">📁 Pick a File</button>
+      <input type="file" id="file-up" hidden accept="audio/*" onchange="handleFile(this)">
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="overlay" onclick="closeModal()"></div>
+  <div class="modal" id="modal">
+    <h2 id="m-name" style="margin-top:0">Details</h2>
+    <div id="m-details"></div>
+    <div style="margin-top:20px">
+      <p style="font-size:12px; font-weight:600; color:#8e8e93">SHARE LINK</p>
+      <input type="text" id="m-link" class="ios-input" readonly style="background:#f2f2f7" onclick="this.select()">
+      <p style="font-size:12px; font-weight:600; color:#8e8e93; margin-top:20px">BASE64 CODE</p>
+      <textarea id="m-base64" readonly></textarea>
+    </div>
+    <button class="main-btn btn-up" style="margin-top:20px" onclick="closeModal()">Close</button>
+  </div>
+
+  <nav class="nav-bar">
+    <button class="nav-item active" onclick="switchPage(this, 'page-explore')"><i>🏠</i>Explore</button>
+    <button class="nav-item" onclick="switchPage(this, 'page-add')"><i>🎙️</i>Studio</button>
+  </nav>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBWo1LTc0xgGZtCVDlTLrcDGQbT0P3pvHI",
+      authDomain: "audiobase64.firebaseapp.com",
+      projectId: "audiobase64",
+      storageBucket: "audiobase64.firebasestorage.app",
+      messagingSenderId: "1039301268972",
+      appId: "1:1039301268972:web:28470e1d89584b6af0dcc9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    let mediaRecorder, chunks = [], currentBlob, timerInt;
+
+    // --- REALTIME LIST ---
+    onSnapshot(query(collection(db, "audios"), orderBy("at", "desc")), (snap) => {
+      const list = document.getElementById('audio-list');
+      list.innerHTML = "";
+      snap.forEach(doc => {
+        const d = doc.data();
+        const div = document.createElement('div');
+        div.className = "audio-card";
+        div.id = `card-${doc.id}`;
+        div.innerHTML = `
+          <div class="card-top">
+            <div class="card-info">
+              <h4>${d.name || 'Untitled Record'}</h4>
+              <p>${new Date(d.at?.toDate()).toLocaleString()} • ${d.size}</p>
+            </div>
+            <button class="btn-more" onclick="openDetails('${doc.id}')">☰</button>
+          </div>
+          <audio src="${d.base64}" controls style="width:100%; margin-top:10px; height:36px"></audio>
+        `;
+        list.appendChild(div);
+        div.dataset.meta = JSON.stringify({id: doc.id, ...d});
+      });
+      checkHash();
+    });
+
+    // --- LOGIC ---
+    window.handleRecord = async () => {
+      if(!mediaRecorder || mediaRecorder.state === 'inactive') {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        chunks = [];
+        mediaRecorder.ondataavailable = e => chunks.push(e.data);
+        mediaRecorder.onstop = () => {
+          currentBlob = new Blob(chunks, { type: 'audio/webm' });
+          document.getElementById('btn-save').style.display = 'block';
+        };
+        mediaRecorder.start();
+        startTimer();
+        document.getElementById('btn-rec').innerText = "⏹️ Stop Recording";
+        document.getElementById('wave').style.display = 'flex';
+      } else {
+        mediaRecorder.stop();
+        clearInterval(timerInt);
+        document.getElementById('btn-rec').innerText = "🎙️ Record Again";
+        document.getElementById('wave').style.display = 'none';
+      }
+    };
+
+    window.handleFile = (input) => {
+      if(input.files[0]) {
+        currentBlob = input.files[0];
+        document.getElementById('btn-save').style.display = 'block';
+      }
+    };
+
+    window.uploadToFirebase = () => {
+      const name = document.getElementById('audio-name').value || "New Audio";
+      const reader = new FileReader();
+      reader.readAsDataURL(currentBlob);
+      reader.onloadend = async () => {
+        const btn = document.getElementById('btn-save');
+        btn.innerText = "⏳ Saving..."; btn.disabled = true;
+        try {
+          await addDoc(collection(db, "audios"), {
+            name: name,
+            base64: reader.result,
+            at: new Date(),
+            size: (currentBlob.size / 1024).toFixed(1) + " KB",
+            type: currentBlob.type
+          });
+          alert("Saved!");
+          document.getElementById('audio-name').value = "";
+          btn.style.display = 'none';
+          switchPage(document.querySelectorAll('.nav-item')[0], 'page-explore');
+        } catch (e) { alert(e.message); }
+        btn.innerText = "☁️ Save to Cloud"; btn.disabled = false;
+      };
+    };
+
+    window.openDetails = (id) => {
+      const data = JSON.parse(document.getElementById(`card-${id}`).dataset.meta);
+      document.getElementById('m-name').innerText = data.name;
+      document.getElementById('m-base64').value = data.base64;
+      document.getElementById('m-link').value = `${window.location.origin}${window.location.pathname}#${id}`;
+      document.getElementById('m-details').innerHTML = `
+        <div class="detail-row"><b>ID</b> <span>${id}</span></div>
+        <div class="detail-row"><b>Date</b> <span>${new Date(data.at.seconds*1000).toLocaleString()}</span></div>
+        <div class="detail-row"><b>Size</b> <span>${data.size}</span></div>
+        <div class="detail-row"><b>Format</b> <span>${data.type}</span></div>
+      `;
+      document.getElementById('overlay').style.display = 'block';
+      setTimeout(() => document.getElementById('modal').classList.add('active'), 10);
+    };
+
+    window.closeModal = () => {
+      document.getElementById('modal').classList.remove('active');
+      setTimeout(() => document.getElementById('overlay').style.display = 'none', 400);
+    };
+
+    function startTimer() {
+      let s = 0;
+      document.getElementById('timer').innerText = "00:00";
+      timerInt = setInterval(() => {
+        s++;
+        let m = Math.floor(s/60);
+        document.getElementById('timer').innerText = `${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+      }, 1000);
+    }
+
+    function checkHash() {
+      const id = window.location.hash.substring(1);
+      if(id) {
+        const el = document.getElementById(`card-${id}`);
+        if(el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+          el.style.border = "2px solid var(--ios-blue)";
+          setTimeout(() => el.style.border = "none", 3000);
+        }
+      }
+    }
+  </script>
+
+  <script>
+    function switchPage(btn, pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>
